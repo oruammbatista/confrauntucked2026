@@ -470,8 +470,6 @@ $("dl").onclick=function(){
 };
 
 function offline(){
-  $("banner").appendChild(mk("div","banner","A lista está em modo de consulta neste acesso. Para registrar sua presença ou o que vai levar, abra a página pelo link original no ambiente compartilhado."));
-  $("addDish").disabled=true;$("addGuest").disabled=true;
 }
 function sorted(snap){return snap.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o}).sort(function(a,b){return (a.t||0)-(b.t||0)})}
 
