@@ -226,6 +226,19 @@ input:focus{border-color:var(--cherry);box-shadow:0 0 0 3px rgba(150,29,53,.11)}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Feedback de conexão e envio: mensagens claras, sem falhas silenciosas. */
+.banner.status-success{border-color:#a9c9ac;background:#f1f8f0;color:#285b32}
+.banner.status-error{border-color:#e5a8a8;background:#fff1f0;color:#8a202b}
+.banner.status-info{border-color:#e4c68f;background:#fff9ed;color:#654b27}
+.item small.item-meta{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.live-note{margin:8px 2px 14px;color:var(--muted);font:500 11px/1.5 "DM Sans",sans-serif;text-align:center}
+
+/* Status de envio e conexão do quadro compartilhado. */
+.status-success{border-color:#b8d7c1;background:#f1faf3;color:#245b35}
+.status-error{border-color:#e8b9b9;background:#fff3f2;color:#8b2632}
+.status-info{border-color:#ead9b8;background:#fff9ed;color:#654b27}
+.live-note{margin:0 0 11px;color:var(--muted);font:500 11px/1.5 "DM Sans",sans-serif;text-align:center}
 </style>
 </head>
 <body>
@@ -321,7 +334,7 @@ input:focus{border-color:var(--cherry);box-shadow:0 0 0 3px rgba(150,29,53,.11)}
   <section id="dishes">
     <div class="card">
       <h2>Monte a mesa</h2>
-      <p class="hint">Toque numa sugestão ou escreva o que quiser levar.</p>
+      <p class="hint">Toque numa sugestão ou escreva o que quiser levar. Depois de salvar, sua contribuição aparece na lista abaixo e é compartilhada com todo mundo.</p>
       <label for="who">Seu nome</label>
       <input type="text" id="who" maxlength="40" placeholder="Como o pessoal te chama?">
       <label>Categoria</label>
@@ -337,13 +350,14 @@ input:focus{border-color:var(--cherry);box-shadow:0 0 0 3px rgba(150,29,53,.11)}
       <input type="text" id="dish" maxlength="60" placeholder="Ex.: Lasanha de berinjela">
       <button class="go" type="button" id="addDish">Adicionar à mesa</button>
     </div>
+    <p class="live-note">As contribuições ficam listadas aqui e são atualizadas automaticamente.</p>
     <div class="cols" id="cols"></div>
   </section>
 
   <section id="guests" hidden>
     <div class="card">
       <h2>Confirme sua presença</h2>
-      <p class="hint">Dá pra confirmar outras pessoas também. É só preencher de novo.</p>
+      <p class="hint">Dá pra confirmar outras pessoas também. É só preencher de novo. As confirmações aparecem logo abaixo para todo mundo.</p>
       <label for="gname">Nome do convidado</label>
       <input type="text" id="gname" maxlength="40" placeholder="Nome">
       <label for="gplus">Acompanhantes</label>
@@ -352,7 +366,7 @@ input:focus{border-color:var(--cherry);box-shadow:0 0 0 3px rgba(150,29,53,.11)}
       <input type="text" id="gnames" maxlength="100" placeholder="Separe por vírgula">
       <button class="go" type="button" id="addGuest">Confirmar presença</button>
     </div>
-    <div class="card"><h2>Quem vem</h2><div id="glist"></div></div>
+    <div class="card"><h2>Quem vem</h2><p class="hint">Lista atualizada automaticamente conforme as confirmações chegam.</p><div id="glist"></div></div>
   </section>
 
   <div class="foot"><svg class="sm" aria-hidden="true"><use href="#sparkle"/></svg><svg aria-hidden="true"><use href="#disco"/></svg><span>A gente se encontra por lá.</span><svg class="sm" aria-hidden="true"><use href="#heart"/></svg></div>
@@ -365,6 +379,14 @@ input:focus{border-color:var(--cherry);box-shadow:0 0 0 3px rgba(150,29,53,.11)}
 
 
 <script>
+/*
+  UNTUCKED · ARMAZENAMENTO COMPARTILHADO PARA GITHUB PAGES
+  O site é estático. Os registros compartilhados são guardados em uma
+  planilha Google por meio de um Google Apps Script (sem Firebase e sem Claude).
+  Depois de publicar o Apps Script, cole a URL /exec abaixo.
+*/
+var API_URL = "https://script.google.com/macros/s/AKfycbwxinPye7uYffishjLmNSllRHOBhOZV_87D6xigu9ck01RRiWGespR_Baoev9fJ1UX7/exec";
+
 var SUG={
   salgado:["Tábua de frios e queijos","Canapé de pera com gorgonzola","Bruschetta de tomate e manjericão","Crostini de ricota com mel","Espetinho caprese","Mini quiche de alho-poró","Vol-au-vent de camarão","Bolinho de bacalhau","Coxinha com catupiry","Dadinho de tapioca com geleia de pimenta","Pão de queijo recheado","Empadinha","Mini hambúrguer","Homus com crudités","Salpicão","Maionese de batata","Salada de grãos","Farofa natalina","Arroz com lentilha","Pernil assado","Chester ou peru fatiado","Torta salgada"],
   doce:["Pavê de chocolate","Torta de limão","Cheesecake de frutas vermelhas","Tiramisù","Panna cotta com calda de frutas","Mousse de maracujá","Pudim de leite","Brigadeiro gourmet","Beijinho","Bem-casado","Brownie","Torta holandesa","Panetone trufado","Rabanada","Cocada cremosa","Manjar de coco com ameixa","Bolo de pote","Churros mini","Torta de morango","Salada de frutas","Sorvete"],
@@ -373,16 +395,75 @@ var SUG={
 };
 var NAMES={salgado:"Salgados",doce:"Doces",bebida:"Bebidas",outro:"Extras"};
 var COLORS={salgado:"var(--gold)",doce:"var(--rose)",bebida:"var(--wine)",outro:"#8f98a3"};
-var db=null,user=null,dl=null,me="anon",isOwner=false,dishes=[],guests=[],cat="salgado";
+var dishes=[],guests=[],cat="salgado",refreshTimer=null,jsonpCounter=0;
+var myRecords=loadMyRecords();
 var $=function(id){return document.getElementById(id)};
 function norm(s){return String(s||"").trim().toLowerCase()}
 function mk(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-function saved(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
-function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function configured(){return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(?:\?.*)?$/.test(String(API_URL||"").trim())}
+function setStatus(message,kind){
+  var box=$("banner");box.textContent="";
+  if(!message)return;
+  var el=mk("div","banner status-"+(kind||"info"),message);el.setAttribute("role",kind==="error"?"alert":"status");box.appendChild(el);
+}
+function formatWhen(timestamp){
+  var d=new Date(Number(timestamp)||Date.now());
+  return d.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+}
+function newId(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  return "u"+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+}
+function loadMyRecords(){try{return JSON.parse(localStorage.getItem("untucked-2026-record-tokens")||"{}")}catch(e){return {}}}
+function rememberMyRecord(id,token){myRecords[id]=token;try{localStorage.setItem("untucked-2026-record-tokens",JSON.stringify(myRecords))}catch(e){}}
+function forgetMyRecord(id){delete myRecords[id];try{localStorage.setItem("untucked-2026-record-tokens",JSON.stringify(myRecords))}catch(e){}}
+function canDel(r){return !!(r&&myRecords[r.id])}
+function delay(ms){return new Promise(function(resolve){setTimeout(resolve,ms)})}
 
-$("who").value=saved("untucked-who");
-$("gname").value=saved("untucked-who");
-$("who").addEventListener("input",function(){save("untucked-who",this.value)});
+function jsonpList(){
+  return new Promise(function(resolve,reject){
+    if(!configured()){reject(new Error("A lista compartilhada ainda não foi conectada."));return;}
+    var callback="untuckedListCallback"+(++jsonpCounter);
+    var script=document.createElement("script"),done=false;
+    var timer=setTimeout(function(){finish(new Error("Tempo esgotado ao atualizar a lista."));},15000);
+    function cleanup(){clearTimeout(timer);script.remove();try{delete window[callback]}catch(e){window[callback]=undefined}}
+    function finish(err,data){if(done)return;done=true;cleanup();if(err)reject(err);else resolve(data)}
+    window[callback]=function(data){finish(null,data)};
+    var separator=API_URL.indexOf("?")>=0?"&":"?";
+    script.src=API_URL+separator+"action=list&callback="+encodeURIComponent(callback)+"&_="+Date.now();
+    script.onerror=function(){finish(new Error("Não foi possível acessar a planilha compartilhada. Confira a URL de implantação do Apps Script."));};
+    document.head.appendChild(script);
+  });
+}
+async function refreshData(showErrors){
+  try{
+    var data=await jsonpList();
+    if(!data||data.ok!==true)throw new Error(data&&data.error?data.error:"A planilha não retornou uma resposta válida.");
+    dishes=Array.isArray(data.dishes)?data.dishes:[];
+    guests=Array.isArray(data.guests)?data.guests:[];
+    renderDishes();renderGuests();
+    return data;
+  }catch(e){if(showErrors)setStatus(e.message||"Não foi possível atualizar a lista compartilhada.","error");throw e;}
+}
+async function sendToSheet(payload,collectionName,id,shouldExist){
+  if(!configured())throw new Error("A integração gratuita com a planilha ainda não foi ativada. Siga o arquivo LEIA-ME para publicar o Apps Script e inserir a URL no HTML.");
+  // text/plain evita preflight CORS. A resposta do POST é opaca por política do navegador;
+  // confirmamos a gravação consultando a lista pública do próprio site.
+  await fetch(API_URL,{method:"POST",mode:"no-cors",redirect:"follow",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)});
+  for(var attempt=0;attempt<8;attempt++){
+    await delay(attempt===0?900:1100);
+    var data=await refreshData(false);
+    var collection=data[collectionName]||[];
+    var found=collection.some(function(item){return item.id===id});
+    if(found===shouldExist)return true;
+  }
+  throw new Error("O envio foi feito, mas a planilha ainda não confirmou a atualização. Atualize a página e tente novamente. Se persistir, confira a implantação do Apps Script.");
+}
+
+$("who").value=localStorage.getItem("untucked-who")||"";
+$("gname").value=localStorage.getItem("untucked-who")||"";
+$("who").addEventListener("input",function(){try{localStorage.setItem("untucked-who",this.value)}catch(e){}});
+$("gname").addEventListener("input",function(){try{localStorage.setItem("untucked-who",this.value)}catch(e){}});
 
 document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){
   document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b);x.setAttribute("aria-selected",x===b?"true":"false")});
@@ -396,27 +477,25 @@ function renderChips(){
   var box=$("chips");box.textContent="";
   SUG[cat].forEach(function(s){
     var t=dishes.find(function(d){return d.cat===cat&&norm(d.name)===norm(s)});
-    var c=mk("button","chip"+(t?" taken":""),s);
-    if(t){c.title="Já vai levar: "+t.who;c.disabled=true}
-    else c.onclick=function(){$("dish").value=s;$("dish").focus()};
+    var c=mk("button","chip"+(t?" taken":""),s);c.type="button";
+    if(t){c.title="Já vai levar: "+t.who;c.disabled=true;}
+    else c.onclick=function(){$("dish").value=s;$("dish").focus();};
     box.appendChild(c);
   });
 }
-function canDel(r){return r.uid===me||isOwner}
-function del(coll,id){if(db)db.collection(coll).doc(id).delete().catch(function(){})}
-
 function renderDishes(){
   var box=$("cols");box.textContent="";
   Object.keys(NAMES).forEach(function(k){
     var col=mk("div","card col"),h=mk("h3");
-    var dot=mk("span","dot");dot.style.background=COLORS[k];h.appendChild(dot);h.appendChild(document.createTextNode(NAMES[k]));
-    col.appendChild(h);
-    var list=dishes.filter(function(d){return d.cat===k});
+    var dot=mk("span","dot");dot.style.background=COLORS[k];h.appendChild(dot);h.appendChild(document.createTextNode(NAMES[k]));col.appendChild(h);
+    var list=dishes.filter(function(d){return d.cat===k;});
     if(!list.length)col.appendChild(mk("div","empty","A mesa ainda está esperando as primeiras contribuições."));
     list.forEach(function(r){
       var it=mk("div","item"),l=mk("div");
-      l.appendChild(mk("b","",r.name));l.appendChild(mk("small","","por "+r.who));it.appendChild(l);
-      if(canDel(r)){var x=mk("button","x","×");x.title="Remover";x.onclick=function(){del("dishes",r.id)};it.appendChild(x)}
+      l.appendChild(mk("b","",r.name));
+      l.appendChild(mk("small","item-meta","por "+r.who+" · registrado em "+formatWhen(r.t)));
+      it.appendChild(l);
+      if(canDel(r)){var x=mk("button","x","×");x.type="button";x.title="Remover seu registro";x.setAttribute("aria-label","Remover "+r.name);x.onclick=function(){del("dishes",r.id);};it.appendChild(x);}
       col.appendChild(it);
     });
     box.appendChild(col);
@@ -428,147 +507,125 @@ function renderGuests(){
   if(!guests.length)box.appendChild(mk("div","empty","Ainda não temos confirmações. Que tal inaugurar a lista?"));
   var total=0;
   guests.forEach(function(r){
-    total+=1+(r.plus||0);
+    total+=1+(Number(r.plus)||0);
     var it=mk("div","item"),l=mk("div"),b=mk("b","",r.name);
-    if(r.plus>0)b.appendChild(mk("span","tag","+"+r.plus));
+    if(Number(r.plus)>0)b.appendChild(mk("span","tag","+"+r.plus));
     l.appendChild(b);
     if(r.plusNames)l.appendChild(mk("small","","Com: "+r.plusNames));
+    l.appendChild(mk("small","item-meta","Confirmado em "+formatWhen(r.t)));
     it.appendChild(l);
-    if(canDel(r)){var x=mk("button","x","×");x.title="Remover";x.onclick=function(){del("guests",r.id)};it.appendChild(x)}
+    if(canDel(r)){var x=mk("button","x","×");x.type="button";x.title="Remover sua confirmação";x.setAttribute("aria-label","Remover confirmação de "+r.name);x.onclick=function(){del("guests",r.id);};it.appendChild(x);}
     box.appendChild(it);
   });
   $("sG").textContent=total;
 }
 
-$("addDish").onclick=function(){
-  var who=$("who").value.trim(),name=$("dish").value.trim();
-  if(!who){$("who").focus();return}
-  if(!name){$("dish").focus();return}
-  if(!db)return;
-  var btn=this;btn.disabled=true;
-  db.collection("dishes").add({cat:cat,name:name,who:who,uid:me,t:Date.now()})
-    .then(function(){$("dish").value=""}).catch(function(){}).then(function(){btn.disabled=false});
-};
-$("addGuest").onclick=function(){
-  var name=$("gname").value.trim();
-  if(!name){$("gname").focus();return}
-  if(!db)return;
-  var plus=Math.max(0,Math.min(10,parseInt($("gplus").value,10)||0));
-  var btn=this;btn.disabled=true;
-  db.collection("guests").add({name:name,plus:plus,plusNames:$("gnames").value.trim(),uid:me,t:Date.now()})
-    .then(function(){$("gplus").value=0;$("gnames").value=""}).catch(function(){}).then(function(){btn.disabled=false});
-};
-
-function q(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'}
-$("dl").onclick=function(){
-  if(!dl)return;
-  var rows=[["Tipo","Categoria","Nome","Levado por / Acompanhantes","Nomes dos acompanhantes"]];
-  dishes.forEach(function(d){rows.push(["Prato",NAMES[d.cat]||d.cat,d.name,d.who,""])});
-  guests.forEach(function(g){rows.push(["Convidado","",g.name,g.plus||0,g.plusNames||""])});
-  var csv="\ufeff"+rows.map(function(r){return r.map(q).join(",")}).join("\r\n");
-  dl.save({filename:"untucked-confraternizacao-2026.csv",data:new Blob([csv],{type:"text/csv;charset=utf-8"})}).catch(function(){});
-};
-
-function offline(){
+async function submitDish(){
+  var who=$("who").value.trim(),name=$("dish").value.trim(),btn=$("addDish");
+  if(!who){$("who").focus();setStatus("Informe seu nome antes de adicionar um item.","error");return;}
+  if(!name){$("dish").focus();setStatus("Escolha uma sugestão ou escreva o que você vai levar.","error");return;}
+  if(!configured()){setStatus("Para os registros aparecerem para todos no GitHub Pages, falta ativar a planilha compartilhada. Não é Firebase: use o guia LEIA-ME e o arquivo Code.gs desta entrega.","info");return;}
+  var id=newId(),token=newId(),old=btn.textContent;btn.disabled=true;btn.textContent="Salvando…";
+  try{
+    await sendToSheet({action:"addDish",id:id,token:token,cat:cat,name:name,who:who},"dishes",id,true);
+    rememberMyRecord(id,token);renderDishes();renderGuests();$("dish").value="";
+    setStatus("Contribuição registrada! Ela já aparece na lista compartilhada abaixo.","success");
+  }catch(e){setStatus("Não foi possível registrar sua contribuição. "+(e.message||"Tente novamente."),"error");}
+  finally{btn.disabled=false;btn.textContent=old;}
 }
-function sorted(snap){return snap.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o}).sort(function(a,b){return (a.t||0)-(b.t||0)})}
+async function submitGuest(){
+  var name=$("gname").value.trim(),btn=$("addGuest");
+  if(!name){$("gname").focus();setStatus("Informe o nome para confirmar a presença.","error");return;}
+  if(!configured()){setStatus("Para as confirmações aparecerem para todos no GitHub Pages, falta ativar a planilha compartilhada. Não é Firebase: use o guia LEIA-ME e o arquivo Code.gs desta entrega.","info");return;}
+  var plus=Math.max(0,Math.min(10,parseInt($("gplus").value,10)||0));
+  var plusNames=$("gnames").value.trim(),id=newId(),token=newId(),old=btn.textContent;
+  btn.disabled=true;btn.textContent="Salvando…";
+  try{
+    await sendToSheet({action:"addGuest",id:id,token:token,name:name,plus:plus,plusNames:plusNames},"guests",id,true);
+    rememberMyRecord(id,token);renderDishes();renderGuests();$("gname").value="";$("gplus").value=0;$("gnames").value="";
+    try{localStorage.removeItem("untucked-who");}catch(e){}
+    setStatus("Presença confirmada! Seu nome e os acompanhantes já aparecem na lista abaixo.","success");
+  }catch(e){setStatus("Não foi possível confirmar a presença. "+(e.message||"Tente novamente."),"error");}
+  finally{btn.disabled=false;btn.textContent=old;}
+}
+$("addDish").addEventListener("click",submitDish);
+$("addGuest").addEventListener("click",submitGuest);
 
-// SoundCloud Widget: solicita autoplay com áudio. O navegador pode bloquear
-// reprodução automática audível; nesse caso, o botão inicia a faixa após o toque.
+async function del(collectionName,id){
+  var token=myRecords[id];if(!token)return;
+  if(!window.confirm("Remover este registro?"))return;
+  try{
+    setStatus("Removendo registro…","info");
+    await sendToSheet({action:"delete",collection:collectionName,id:id,token:token},collectionName,id,false);
+    forgetMyRecord(id);setStatus("Registro removido.","success");
+  }catch(e){setStatus("Não foi possível remover o registro. "+(e.message||"Tente novamente."),"error");}
+}
+
+function csvCell(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}
+function downloadCSV(){
+  var rows=[["Tipo","Categoria","Nome","Responsável","Acompanhantes","Nomes dos acompanhantes","Data/hora"]];
+  dishes.forEach(function(d){rows.push(["Item",NAMES[d.cat]||d.cat,d.name,d.who,"","",formatWhen(d.t)]);});
+  guests.forEach(function(g){rows.push(["Presença","",g.name,"",g.plus||0,g.plusNames||"",formatWhen(g.t)]);});
+  var csv="\ufeff"+rows.map(function(r){return r.map(csvCell).join(";");}).join("\r\n");
+  var url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  var a=document.createElement("a");a.href=url;a.download="untucked-confraternizacao-2026.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+if($("dl")){$("dl").hidden=false;$("dl").onclick=downloadCSV;}
+
+async function connectSharedList(){
+  if(!configured()){
+    setStatus("O site está hospedado no GitHub Pages. Para que todos vejam as mesmas contribuições e confirmações, é necessário conectar uma planilha Google gratuita pelo Apps Script. Não usa Firebase nem Claude. Consulte o arquivo LEIA-ME desta entrega e depois cole a URL no início do código.","info");
+    return;
+  }
+  try{
+    await refreshData(false);
+    setStatus("Lista compartilhada conectada. Novos registros aparecem aqui e são atualizados para todos os visitantes.","success");
+    if(refreshTimer)clearInterval(refreshTimer);
+    refreshTimer=setInterval(function(){if(!document.hidden)refreshData(false).catch(function(){});},12000);
+    window.addEventListener("focus",function(){refreshData(false).catch(function(){});});
+    document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshData(false).catch(function(){});});
+  }catch(e){setStatus("Não foi possível carregar a lista compartilhada. Confira se o Apps Script foi implantado como aplicativo da web com acesso para qualquer pessoa. "+(e.message||""),"error");}
+}
+
+/* SoundCloud: tenta autoplay; o navegador ainda pode exigir um toque do visitante. */
 var scWidget=null,scReady=false,scIsPlaying=false,scAutoplayTimer=null;
 var scIframe=$("sc-widget");
 function musicLabel(text){$("mt").textContent=text;}
 function musicHint(text){$("musicHint").textContent=text;}
 function updateMusicButton(){
   if(!scReady||!scWidget){musicLabel("Carregando trilha");$("mb").setAttribute("aria-pressed","false");return;}
-  if(scIsPlaying){
-    musicLabel("Pausar set");$("mb").setAttribute("aria-pressed","true");
-    $("mb").setAttribute("aria-label","Pausar a trilha no SoundCloud");
-  }else{
-    musicLabel("Tocar o set");$("mb").setAttribute("aria-pressed","false");
-    $("mb").setAttribute("aria-label","Tocar a trilha no SoundCloud");
-  }
+  if(scIsPlaying){musicLabel("Pausar set");$("mb").setAttribute("aria-pressed","true");$("mb").setAttribute("aria-label","Pausar a trilha no SoundCloud");}
+  else{musicLabel("Tocar o set");$("mb").setAttribute("aria-pressed","false");$("mb").setAttribute("aria-label","Tocar a trilha no SoundCloud");}
 }
-function showSoundCloudFallback(){
-  if(scIsPlaying)return;
-  musicHint("A reprodução automática foi bloqueada pelo navegador. Toque em “Tocar o set” para ouvir.");
-  musicLabel("Tocar o set");
-}
+function showSoundCloudFallback(){if(scIsPlaying)return;musicHint("A reprodução automática foi bloqueada pelo navegador. Toque em “Tocar o set” para ouvir.");musicLabel("Tocar o set");}
 function initSoundCloudWidget(){
   if(!window.SC||!window.SC.Widget||scWidget||!scIframe)return;
   scWidget=SC.Widget(scIframe);
   scWidget.bind(SC.Widget.Events.READY,function(){
-    scReady=true;
-    // Também tentamos pelo Widget API para navegadores que não iniciem pelo parâmetro auto_play.
-    scWidget.setVolume(55);
-    musicHint("A trilha está sendo carregada. Se o navegador permitir, ela começa automaticamente.");
-    scWidget.play();
-    updateMusicButton();
-    if(scAutoplayTimer)clearTimeout(scAutoplayTimer);
-    scAutoplayTimer=setTimeout(showSoundCloudFallback,2800);
+    scReady=true;scWidget.setVolume(55);musicHint("A trilha está sendo carregada. Se o navegador permitir, ela começa automaticamente.");scWidget.play();updateMusicButton();
+    if(scAutoplayTimer)clearTimeout(scAutoplayTimer);scAutoplayTimer=setTimeout(showSoundCloudFallback,2800);
   });
-  scWidget.bind(SC.Widget.Events.PLAY,function(){
-    scIsPlaying=true;
-    if(scAutoplayTimer){clearTimeout(scAutoplayTimer);scAutoplayTimer=null;}
-    musicHint("Em reprodução · Em Nome do Hyperpop, por Ana Camargo.");
-    updateMusicButton();
-  });
-  scWidget.bind(SC.Widget.Events.PAUSE,function(){
-    scIsPlaying=false;musicHint("Trilha pausada.");updateMusicButton();
-  });
-  scWidget.bind(SC.Widget.Events.FINISH,function(){
-    scIsPlaying=false;musicHint("O set terminou. Toque para ouvir novamente.");updateMusicButton();
-  });
-  scWidget.bind(SC.Widget.Events.ERROR,function(){
-    scIsPlaying=false;
-    musicHint("Não foi possível carregar a faixa incorporada. Você pode abri-la diretamente no SoundCloud.");
-    $("mp").style.display="block";
-    var fallbackLink=$("mp").querySelector("a");if(fallbackLink)fallbackLink.style.display="inline-block";
-    updateMusicButton();
-  });
+  scWidget.bind(SC.Widget.Events.PLAY,function(){scIsPlaying=true;if(scAutoplayTimer){clearTimeout(scAutoplayTimer);scAutoplayTimer=null;}musicHint("Em reprodução · Em Nome do Hyperpop, por Ana Camargo.");updateMusicButton();});
+  scWidget.bind(SC.Widget.Events.PAUSE,function(){scIsPlaying=false;musicHint("Trilha pausada.");updateMusicButton();});
+  scWidget.bind(SC.Widget.Events.FINISH,function(){scIsPlaying=false;musicHint("O set terminou. Toque para ouvir novamente.");updateMusicButton();});
+  scWidget.bind(SC.Widget.Events.ERROR,function(){scIsPlaying=false;musicHint("Não foi possível carregar a faixa incorporada. Você pode abri-la diretamente no SoundCloud.");$("mp").style.display="block";var a=$("mp").querySelector("a");if(a)a.style.display="inline-block";updateMusicButton();});
 }
 function loadSoundCloudAPI(){
   if(window.SC&&window.SC.Widget){initSoundCloudWidget();return;}
   if(!document.getElementById("soundcloud-widget-api")){
-    var tag=document.createElement("script");tag.id="soundcloud-widget-api";
-    tag.src="https://w.soundcloud.com/player/api.js";
-    tag.onload=initSoundCloudWidget;
-    tag.onerror=function(){
-      musicHint("O player do SoundCloud não carregou. Você pode abrir o set diretamente no SoundCloud.");
-      $("mp").style.display="block";
-      var fallbackLink=$("mp").querySelector("a");if(fallbackLink)fallbackLink.style.display="inline-block";
-      musicLabel("Abrir set");
-    };
+    var tag=document.createElement("script");tag.id="soundcloud-widget-api";tag.src="https://w.soundcloud.com/player/api.js";tag.onload=initSoundCloudWidget;
+    tag.onerror=function(){musicHint("O player do SoundCloud não carregou. Você pode abrir o set diretamente no SoundCloud.");$("mp").style.display="block";var a=$("mp").querySelector("a");if(a)a.style.display="inline-block";musicLabel("Abrir set");};
     document.head.appendChild(tag);
   }
 }
 $("mb").onclick=function(){
-  if(!scReady||!scWidget){
-    musicLabel("Carregando...");
-    musicHint("Preparando o set do SoundCloud. O áudio começará assim que o player estiver pronto.");
-    loadSoundCloudAPI();return;
-  }
-  if(scIsPlaying){scWidget.pause();}
-  else{
-    scWidget.setVolume(55);scWidget.play();
-    musicHint("Solicitando reprodução da trilha...");
-  }
+  if(!scReady||!scWidget){musicLabel("Carregando...");musicHint("Preparando o set do SoundCloud. O áudio começará assim que o player estiver pronto.");loadSoundCloudAPI();return;}
+  if(scIsPlaying)scWidget.pause();else{scWidget.setVolume(55);scWidget.play();musicHint("Solicitando reprodução da trilha...");}
 };
-loadSoundCloudAPI();
 
 renderDishes();renderGuests();
-(async function(){
-  try{
-    if(!window.claude)throw 0;
-    db=await claude.use("db");user=await claude.use("user");
-    if(!db)throw 0;
-    if(user){try{me=await user.id()}catch(e){}try{isOwner=await user.isOwner()}catch(e){}}
-    try{dl=await claude.use("downloads")}catch(e){}
-    if(isOwner&&dl)$("owner").hidden=false;
-    db.collection("dishes").onSnapshot(function(s){dishes=sorted(s);renderDishes()},function(){});
-    db.collection("guests").onSnapshot(function(s){guests=sorted(s);renderGuests()},function(){});
-  }catch(e){offline()}
-})();
+connectSharedList();
+loadSoundCloudAPI();
 </script>
 </body>
 </html>
