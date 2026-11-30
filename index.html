@@ -506,19 +506,34 @@ async function refreshData(showErrors){
     throw e;
   }
 }
+function postToAppsScriptForm(payload){
+  return new Promise(function(resolve,reject){
+    if(!configured()){reject(new Error("A URL do Apps Script não está configurada."));return;}
+    var frame=document.getElementById("untucked-post-frame");
+    if(!frame){
+      frame=document.createElement("iframe");frame.id="untucked-post-frame";frame.name="untucked-post-frame";
+      frame.style.display="none";frame.setAttribute("aria-hidden","true");document.body.appendChild(frame);
+    }
+    var form=document.createElement("form");form.method="POST";form.action=API_URL;form.target=frame.name;
+    form.enctype="application/x-www-form-urlencoded";form.acceptCharset="UTF-8";form.style.display="none";
+    var input=document.createElement("input");input.type="hidden";input.name="payload";input.value=JSON.stringify(payload);form.appendChild(input);
+    document.body.appendChild(form);
+    try{form.submit();}catch(err){form.remove();reject(err);return;}
+    // Não lemos a resposta cross-origin: confirmamos a operação consultando a lista JSONP.
+    setTimeout(function(){form.remove();resolve(true);},500);
+  });
+}
 async function sendToSheet(payload,collectionName,id,shouldExist){
-  if(!configured())throw new Error("A integração gratuita com a planilha ainda não foi ativada. Siga o arquivo LEIA-ME para publicar o Apps Script e inserir a URL no HTML.");
-  // text/plain evita preflight CORS. A resposta do POST é opaca por política do navegador;
-  // confirmamos a gravação consultando a lista pública do próprio site.
-  await fetch(API_URL,{method:"POST",mode:"no-cors",redirect:"follow",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)});
-  for(var attempt=0;attempt<8;attempt++){
-    await delay(attempt===0?900:1100);
+  if(!configured())throw new Error("A URL do Apps Script não está configurada no HTML.");
+  await postToAppsScriptForm(payload);
+  for(var attempt=0;attempt<10;attempt++){
+    await delay(attempt===0?800:1000);
     var data=await refreshData(false);
     var collection=data[collectionName]||[];
     var found=collection.some(function(item){return item.id===id});
     if(found===shouldExist)return true;
   }
-  throw new Error("O envio foi feito, mas a planilha ainda não confirmou a atualização. Atualize a página e tente novamente. Se persistir, confira a implantação do Apps Script.");
+  throw new Error("O Apps Script recebeu a solicitação, mas a lista não confirmou a alteração. Abra o diagnóstico do Apps Script (?action=diagnostic) e confira as abas e a quantidade de registros.");
 }
 
 $("who").value=localStorage.getItem("untucked-who")||"";
@@ -645,9 +660,9 @@ async function connectSharedList(){
     var loaded=await refreshData(false);
     setStatus("Lista compartilhada conectada. "+loaded.dishes.length+" contribuições e "+loaded.guests.length+" confirmações carregadas. A lista atualiza automaticamente para todos os visitantes.","success");
     if(refreshTimer)clearInterval(refreshTimer);
-    refreshTimer=setInterval(function(){if(!document.hidden)refreshData(false).catch(function(){});},12000);
-    window.addEventListener("focus",function(){refreshData(false).catch(function(){});});
-    document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshData(false).catch(function(){});});
+    refreshTimer=setInterval(function(){if(!document.hidden)refreshData(false).catch(function(err){setStatus("A lista compartilhada perdeu a conexão. "+(err.message||"Tente atualizar a página."),"error");});},12000);
+    window.addEventListener("focus",function(){refreshData(false).catch(function(err){setStatus("Não foi possível atualizar a lista compartilhada. "+(err.message||"Verifique a conexão."),"error");});});
+    document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshData(false).catch(function(err){setStatus("Não foi possível atualizar a lista compartilhada. "+(err.message||"Verifique a conexão."),"error");});});
   }catch(e){setStatus("Não foi possível carregar a lista compartilhada. Confira se o Apps Script foi implantado como aplicativo da web com acesso para qualquer pessoa. "+(e.message||""),"error");}
 }
 
