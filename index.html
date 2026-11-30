@@ -385,7 +385,7 @@ input:focus{border-color:var(--cherry);box-shadow:0 0 0 3px rgba(150,29,53,.11)}
   planilha Google por meio de um Google Apps Script (sem Firebase e sem Claude).
   Depois de publicar o Apps Script, cole a URL /exec abaixo.
 */
-var API_URL = "https://script.google.com/macros/s/AKfycbwxinPye7uYffishjLmNSllRHOBhOZV_87D6xigu9ck01RRiWGespR_Baoev9fJ1UX7/exec";
+var API_URL = "https://script.google.com/macros/s/AKfycbydlE5UQbmXEVjl2OPi-j22AMpdamy-euktwvRR53wY8rCNO34cjUtLJFMcqAFVK25K/exec";
 
 var SUG={
   salgado:["Tábua de frios e queijos","Canapé de pera com gorgonzola","Bruschetta de tomate e manjericão","Crostini de ricota com mel","Espetinho caprese","Mini quiche de alho-poró","Vol-au-vent de camarão","Bolinho de bacalhau","Coxinha com catupiry","Dadinho de tapioca com geleia de pimenta","Pão de queijo recheado","Empadinha","Mini hambúrguer","Homus com crudités","Salpicão","Maionese de batata","Salada de grãos","Farofa natalina","Arroz com lentilha","Pernil assado","Chester ou peru fatiado","Torta salgada"],
@@ -420,21 +420,24 @@ function forgetMyRecord(id){delete myRecords[id];try{localStorage.setItem("untuc
 function canDel(r){return !!(r&&myRecords[r.id])}
 function delay(ms){return new Promise(function(resolve){setTimeout(resolve,ms)})}
 
-function jsonpList(){
+function jsonpRequest(params){
   return new Promise(function(resolve,reject){
-    if(!configured()){reject(new Error("A lista compartilhada ainda não foi conectada."));return;}
+    if(!configured()){reject(new Error("A URL do Apps Script ainda não foi configurada no HTML."));return;}
     var callback="untuckedListCallback"+(++jsonpCounter);
     var script=document.createElement("script"),done=false;
-    var timer=setTimeout(function(){finish(new Error("Tempo esgotado ao atualizar a lista."));},15000);
+    var timer=setTimeout(function(){finish(new Error("O Google não respondeu em 15 segundos. Confira a implantação e as permissões do Apps Script."));},15000);
     function cleanup(){clearTimeout(timer);script.remove();try{delete window[callback]}catch(e){window[callback]=undefined}}
     function finish(err,data){if(done)return;done=true;cleanup();if(err)reject(err);else resolve(data)}
     window[callback]=function(data){finish(null,data)};
-    var separator=API_URL.indexOf("?")>=0?"&":"?";
-    script.src=API_URL+separator+"action=list&callback="+encodeURIComponent(callback)+"&_="+Date.now();
-    script.onerror=function(){finish(new Error("Não foi possível acessar a planilha compartilhada. Confira a URL de implantação do Apps Script."));};
+    var query=Object.keys(params||{}).map(function(key){return encodeURIComponent(key)+"="+encodeURIComponent(String(params[key]));});
+    query.push("callback="+encodeURIComponent(callback));
+    query.push("_="+Date.now());
+    script.src=API_URL+(API_URL.indexOf("?")>=0?"&":"?")+query.join("&");
+    script.onerror=function(){finish(new Error("O Google bloqueou ou não encontrou o aplicativo. Confira se a URL termina em /exec e se o acesso está como Qualquer pessoa."));};
     document.head.appendChild(script);
   });
 }
+function jsonpList(){return jsonpRequest({action:"list"});}
 async function refreshData(showErrors){
   try{
     var data=await jsonpList();
@@ -578,6 +581,8 @@ async function connectSharedList(){
     return;
   }
   try{
+    var health=await jsonpRequest({action:"ping"});
+    if(!health||health.ok!==true)throw new Error(health&&health.error?health.error:"O Apps Script não confirmou a conexão com a planilha.");
     await refreshData(false);
     setStatus("Lista compartilhada conectada. Novos registros aparecem aqui e são atualizados para todos os visitantes.","success");
     if(refreshTimer)clearInterval(refreshTimer);
