@@ -438,15 +438,73 @@ function jsonpRequest(params){
   });
 }
 function jsonpList(){return jsonpRequest({action:"list"});}
+function pickArray(source,keys){
+  for(var i=0;i<keys.length;i++){
+    var value=source&&source[keys[i]];
+    if(Array.isArray(value))return value;
+  }
+  return [];
+}
+function pickValue(source,keys,fallback){
+  for(var i=0;i<keys.length;i++){
+    var value=source&&source[keys[i]];
+    if(value!==undefined&&value!==null&&value!=="")return value;
+  }
+  return fallback;
+}
+function cleanCategory(value){
+  var v=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+  if(v.indexOf("salg")>=0)return "salgado";
+  if(v.indexOf("doc")>=0||v.indexOf("sobrem")>=0)return "doce";
+  if(v.indexOf("beb")>=0||v.indexOf("drink")>=0)return "bebida";
+  return "outro";
+}
+function normalizeDish(row,index){
+  row=row||{};
+  return {
+    id:String(pickValue(row,["id","ID","uid"],"dish-"+index)),
+    t:Number(pickValue(row,["t","timestamp","createdAt","dataHora","data_hora"],0))||Date.now(),
+    cat:cleanCategory(pickValue(row,["cat","categoria","category","tipo"],"outro")),
+    name:String(pickValue(row,["name","item","prato","nome","descricao"],"Item sem nome")),
+    who:String(pickValue(row,["who","responsavel","responsável","por","pessoa","nomePessoa"],"Convidado"))
+  };
+}
+function normalizeGuest(row,index){
+  row=row||{};
+  return {
+    id:String(pickValue(row,["id","ID","uid"],"guest-"+index)),
+    t:Number(pickValue(row,["t","timestamp","createdAt","dataHora","data_hora"],0))||Date.now(),
+    name:String(pickValue(row,["name","nome","convidado","pessoa"],"Convidado")),
+    plus:Math.max(0,Number(pickValue(row,["plus","acompanhantes","qtdAcompanhantes","quantidade"],0))||0),
+    plusNames:String(pickValue(row,["plusNames","nomesAcompanhantes","nomes dos acompanhantes","acompanhantesNomes"],""))
+  };
+}
+function normalizeList(data){
+  var source=data&&(data.data||data.result||data.payload||data);
+  if(Array.isArray(source))source={dishes:source};
+  var rawDishes=pickArray(source,["dishes","contributions","contribuicoes","contribuições","items","pratos"]);
+  var rawGuests=pickArray(source,["guests","presencas","presenças","confirmations","convidados"]);
+  return {
+    ok:!!(data&&data.ok!==false),
+    error:data&&data.error,
+    dishes:rawDishes.map(normalizeDish),
+    guests:rawGuests.map(normalizeGuest),
+    updatedAt:pickValue(source,["updatedAt","updated_at"],Date.now())
+  };
+}
 async function refreshData(showErrors){
   try{
-    var data=await jsonpList();
-    if(!data||data.ok!==true)throw new Error(data&&data.error?data.error:"A planilha não retornou uma resposta válida.");
-    dishes=Array.isArray(data.dishes)?data.dishes:[];
-    guests=Array.isArray(data.guests)?data.guests:[];
+    var raw=await jsonpList();
+    if(!raw||raw.ok===false)throw new Error(raw&&raw.error?raw.error:"A planilha não retornou uma resposta válida.");
+    var data=normalizeList(raw);
+    dishes=data.dishes;
+    guests=data.guests;
     renderDishes();renderGuests();
     return data;
-  }catch(e){if(showErrors)setStatus(e.message||"Não foi possível atualizar a lista compartilhada.","error");throw e;}
+  }catch(e){
+    if(showErrors)setStatus("Não foi possível carregar a lista de contribuições. "+(e.message||"Verifique a conexão com a planilha."),"error");
+    throw e;
+  }
 }
 async function sendToSheet(payload,collectionName,id,shouldExist){
   if(!configured())throw new Error("A integração gratuita com a planilha ainda não foi ativada. Siga o arquivo LEIA-ME para publicar o Apps Script e inserir a URL no HTML.");
@@ -576,6 +634,7 @@ function downloadCSV(){
 if($("dl")){$("dl").hidden=false;$("dl").onclick=downloadCSV;}
 
 async function connectSharedList(){
+  setStatus("Carregando as contribuições e confirmações…","info");
   if(!configured()){
     setStatus("O site está hospedado no GitHub Pages. Para que todos vejam as mesmas contribuições e confirmações, é necessário conectar uma planilha Google gratuita pelo Apps Script. Não usa Firebase nem Claude. Consulte o arquivo LEIA-ME desta entrega e depois cole a URL no início do código.","info");
     return;
@@ -583,8 +642,8 @@ async function connectSharedList(){
   try{
     var health=await jsonpRequest({action:"ping"});
     if(!health||health.ok!==true)throw new Error(health&&health.error?health.error:"O Apps Script não confirmou a conexão com a planilha.");
-    await refreshData(false);
-    setStatus("Lista compartilhada conectada. Novos registros aparecem aqui e são atualizados para todos os visitantes.","success");
+    var loaded=await refreshData(false);
+    setStatus("Lista compartilhada conectada. "+loaded.dishes.length+" contribuições e "+loaded.guests.length+" confirmações carregadas. A lista atualiza automaticamente para todos os visitantes.","success");
     if(refreshTimer)clearInterval(refreshTimer);
     refreshTimer=setInterval(function(){if(!document.hidden)refreshData(false).catch(function(){});},12000);
     window.addEventListener("focus",function(){refreshData(false).catch(function(){});});
