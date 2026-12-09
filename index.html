@@ -484,10 +484,7 @@ function jsonpRequest(params){
   return new Promise(function(resolve,reject){
     if(!configured()){reject(new Error("A URL do Apps Script ainda não foi configurada no HTML."));return;}
     var callback="untuckedListCallback"+(++jsonpCounter);
-    
-    const r = await fetch(https://script.google.com/macros/s/AKfycbxJBgz73BSoEi6FAI9JmtJ4JhbhvZlmegYkReTCMRU0XBUamXRg3oZxxQSnGz0p5uDh/exec + '?action=list', { credentials: 'omit', redirect: 'follow' });
-const dados = await r.json();   // { ok, dishes, guests }
-    
+           
     var script=document.createElement("script"),done=false;
     var timer=setTimeout(function(){finish(new Error("O Google não respondeu em 15 segundos. Confira a implantação e as permissões do Apps Script."));},15000);
     function cleanup(){clearTimeout(timer);script.remove();try{delete window[callback]}catch(e){window[callback]=undefined}}
